@@ -2,13 +2,14 @@
 <n-spin :show="linkLoading">
   <n-form
       ref="formRef"
+      :model="editLinkModel"
       label-placement="left"
       label-width="auto"
       require-mark-placement="right-hanging"
   >
     <n-grid cols="2" x-gap="10" item-responsive>
       <n-grid-item span="2 820:1 1025:1">
-        <n-form-item label="联系邮箱:" :rule="emailRules">
+        <n-form-item label="联系邮箱:" path="linkEmail" :rules="emailRules">
           <n-auto-complete
               ref="editModelEmailRef"
               v-model:value="editLinkModel.linkEmail"
@@ -18,26 +19,28 @@
               :options="emailOptions"
               placeholder="审核结果将通过邮箱发送给您"
               clearable
+              @blur="validateField('linkEmail')"
+              @update:value="onEmailChange"
           />
         </n-form-item>
       </n-grid-item>
       <n-grid-item span="2 820:1 1025:1">
-        <n-form-item label="网站名称:" :rule="nameRules">
+        <n-form-item label="网站名称:" path="linkName" :rules="nameRules">
           <n-input  ref="linkNameRef"  @keydown.enter="saveLink"   clearable v-model:value="editLinkModel.linkName" placeholder="请输入网站名称"/>
         </n-form-item>
       </n-grid-item>
       <n-grid-item span="2 820:1 1025:1">
-        <n-form-item label="网站地址:" :rule="urlRules">
+        <n-form-item label="网站地址:" path="linkLink" :rules="urlRules">
           <n-input  ref="linkLinkRef"  @keydown.enter="saveLink"  clearable v-model:value="editLinkModel.linkLink" placeholder="请输入网站地址，如：https://example.com"/>
         </n-form-item>
       </n-grid-item>
      <n-grid-item span="2 820:1 1025:1">
-        <n-form-item label="网站图标:" :rule="iconUrlRules">
+        <n-form-item label="网站图标:" path="linkIcon" :rules="iconUrlRules">
           <n-input  ref="linkIconRef"  @keydown.enter="saveLink"  clearable  v-model:value="editLinkModel.linkIcon" placeholder="请输入网站图标地址"/>
         </n-form-item>
       </n-grid-item>
      <n-grid-item span="2 820:1 1025:1">
-        <n-form-item label="网站描述:" :rule="describeRules">
+        <n-form-item label="网站描述:" path="linkDescribe" :rules="describeRules">
           <n-input ref="linkDescribeRef"  @keydown.enter="saveLink"   clearable  v-model:value="editLinkModel.linkDescribe" placeholder="请输入网站描述"/>
         </n-form-item>
       </n-grid-item>
@@ -67,7 +70,7 @@
 <script setup lang="ts">
 
 import {computed, ref} from "vue";
-import {FormInst, InputInst, useMessage, useNotification} from "naive-ui";
+import {FormInst, FormRules, InputInst, useMessage, useNotification} from "naive-ui";
 import {VaeStore} from "../../store";
 import {storeToRefs} from "pinia";
 import {createLinkApi} from "../../utils/api";
@@ -110,68 +113,98 @@ const editLinkModel = ref({
   linkId: '',
 })
 
-const emailRules = {
-  required: true,
-  validator: (rule: any, value: string) => {
-    if (!value || !value.trim()) {
-      return new Error('请输入联系邮箱');
+const emailRules: FormRules = {
+  linkEmail: [
+    {
+      required: true,
+      validator: (rule: any, value: string) => {
+        if (!value || !value.trim()) {
+          return new Error('请输入联系邮箱');
+        }
+        if (!validateEmail(value)) {
+          return new Error('请输入有效的邮箱地址');
+        }
+        return true;
+      },
+      trigger: ['blur', 'input']
     }
-    if (!validateEmail(value)) {
-      return new Error('请输入有效的邮箱地址');
-    }
-    return true;
-  },
-  trigger: ['blur', 'input']
+  ]
 };
 
-const nameRules = {
-  required: true,
-  validator: (rule: any, value: string) => {
-    if (!value || !value.trim()) {
-      return new Error('请输入网站名称');
+const nameRules: FormRules = {
+  linkName: [
+    {
+      required: true,
+      validator: (rule: any, value: string) => {
+        if (!value || !value.trim()) {
+          return new Error('请输入网站名称');
+        }
+        return true;
+      },
+      trigger: ['blur', 'input']
     }
-    return true;
-  },
-  trigger: ['blur', 'input']
+  ]
 };
 
-const urlRules = {
-  required: true,
-  validator: (rule: any, value: string) => {
-    if (!value || !value.trim()) {
-      return new Error('请输入网站地址');
+const urlRules: FormRules = {
+  linkLink: [
+    {
+      required: true,
+      validator: (rule: any, value: string) => {
+        if (!value || !value.trim()) {
+          return new Error('请输入网站地址');
+        }
+        if (!validateUrl(value)) {
+          return new Error('请输入有效的网址，如：https://example.com');
+        }
+        return true;
+      },
+      trigger: ['blur', 'input']
     }
-    if (!validateUrl(value)) {
-      return new Error('请输入有效的网址，如：https://example.com');
-    }
-    return true;
-  },
-  trigger: ['blur', 'input']
+  ]
 };
 
-const iconUrlRules = {
-  required: true,
-  validator: (rule: any, value: string) => {
-    if (!value || !value.trim()) {
-      return new Error('请输入网站图标地址');
+const iconUrlRules: FormRules = {
+  linkIcon: [
+    {
+      required: true,
+      validator: (rule: any, value: string) => {
+        if (!value || !value.trim()) {
+          return new Error('请输入网站图标地址');
+        }
+        if (!validateUrl(value)) {
+          return new Error('请输入有效的图标地址');
+        }
+        return true;
+      },
+      trigger: ['blur', 'input']
     }
-    if (!validateUrl(value)) {
-      return new Error('请输入有效的图标地址');
-    }
-    return true;
-  },
-  trigger: ['blur', 'input']
+  ]
 };
 
-const describeRules = {
-  required: true,
-  validator: (rule: any, value: string) => {
-    if (!value || !value.trim()) {
-      return new Error('请输入网站描述');
+const describeRules: FormRules = {
+  linkDescribe: [
+    {
+      required: true,
+      validator: (rule: any, value: string) => {
+        if (!value || !value.trim()) {
+          return new Error('请输入网站描述');
+        }
+        return true;
+      },
+      trigger: ['blur', 'input']
     }
-    return true;
-  },
-  trigger: ['blur', 'input']
+  ]
+};
+
+const validateField = (field: string) => {
+  formRef.value?.validate((errors) => {
+    // 验证后错误状态会自动更新
+  });
+};
+
+const onEmailChange = () => {
+  // 邮箱变化时延迟验证，让用户有时间选择自动补全
 };
 
 const { linkInfo,isAdd } = defineProps({
@@ -216,12 +249,14 @@ const saveLink=async()=>{
   linkLoading.value=true;
   if(!isAdd){
     update_Links();
+
   }else{
     await add_Links();
   }
   setTimeout(()=>{
     linkLoading.value=false;
   },1000)
+
 }
 
 const add_Links=async()=>{
