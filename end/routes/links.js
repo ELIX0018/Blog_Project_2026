@@ -28,6 +28,16 @@ const validateUrl = (url) => {
   }
 };
 
+const ensureUrlProtocol = (url) => {
+  if (!url) return url;
+  const trimmedUrl = url.trim();
+  if (!trimmedUrl) return trimmedUrl;
+  if (trimmedUrl.startsWith('http://') || trimmedUrl.startsWith('https://')) {
+    return trimmedUrl;
+  }
+  return 'https://' + trimmedUrl;
+};
+
 // 获取所有已通过审核的友链（公开访问）
 router.get('/', (req, res) => {
   const sql = 'SELECT * FROM links WHERE status = ? ORDER BY created_at DESC';
@@ -153,13 +163,15 @@ router.post('/', (req, res) => {
   
   const id = uuidv4();
   const status = LINK_STATUS.PENDING;
+  const processedLinkLink = ensureUrlProtocol(link_link);
+  const processedLinkIcon = link_icon ? ensureUrlProtocol(link_icon) : null;
   
   const sql = `
     INSERT INTO links (id, link_name, link_link, link_icon, link_describe, link_email, status)
     VALUES (?, ?, ?, ?, ?, ?, ?)
   `;
   
-  db.run(sql, [id, link_name.trim(), link_link.trim(), link_icon?.trim(), link_describe?.trim(), link_email?.trim(), status], (err) => {
+  db.run(sql, [id, link_name.trim(), processedLinkLink, processedLinkIcon, link_describe?.trim(), link_email?.trim(), status], (err) => {
     if (err) {
       console.error('提交友链申请失败:', err.message);
       return res.status(500).json({
@@ -174,8 +186,8 @@ router.post('/', (req, res) => {
       data: {
         id,
         link_name: link_name.trim(),
-        link_link: link_link.trim(),
-        link_icon: link_icon?.trim(),
+        link_link: processedLinkLink,
+        link_icon: processedLinkIcon,
         link_describe: link_describe?.trim(),
         link_email: link_email?.trim(),
         status
