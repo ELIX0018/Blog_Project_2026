@@ -3,13 +3,14 @@
   <n-form
       ref="formRef"
       :model="editLinkModel"
+      :rules="formRules"
       label-placement="left"
       label-width="auto"
       require-mark-placement="right-hanging"
   >
     <n-grid cols="2" x-gap="10" item-responsive>
       <n-grid-item span="2 820:1 1025:1">
-        <n-form-item label="联系邮箱:" path="linkEmail" :rules="emailRules">
+        <n-form-item label="联系邮箱:" path="linkEmail">
           <n-auto-complete
               ref="editModelEmailRef"
               v-model:value="editLinkModel.linkEmail"
@@ -19,28 +20,26 @@
               :options="emailOptions"
               placeholder="审核结果将通过邮箱发送给您"
               clearable
-              @blur="validateField('linkEmail')"
-              @update:value="onEmailChange"
           />
         </n-form-item>
       </n-grid-item>
       <n-grid-item span="2 820:1 1025:1">
-        <n-form-item label="网站名称:" path="linkName" :rules="nameRules">
+        <n-form-item label="网站名称:" path="linkName">
           <n-input  ref="linkNameRef"  @keydown.enter="saveLink"   clearable v-model:value="editLinkModel.linkName" placeholder="请输入网站名称"/>
         </n-form-item>
       </n-grid-item>
       <n-grid-item span="2 820:1 1025:1">
-        <n-form-item label="网站地址:" path="linkLink" :rules="urlRules">
+        <n-form-item label="网站地址:" path="linkLink">
           <n-input  ref="linkLinkRef"  @keydown.enter="saveLink"  clearable v-model:value="editLinkModel.linkLink" placeholder="请输入网站地址，如：https://example.com"/>
         </n-form-item>
       </n-grid-item>
      <n-grid-item span="2 820:1 1025:1">
-        <n-form-item label="网站图标:" path="linkIcon" :rules="iconUrlRules">
+        <n-form-item label="网站图标:" path="linkIcon">
           <n-input  ref="linkIconRef"  @keydown.enter="saveLink"  clearable  v-model:value="editLinkModel.linkIcon" placeholder="请输入网站图标地址"/>
         </n-form-item>
       </n-grid-item>
      <n-grid-item span="2 820:1 1025:1">
-        <n-form-item label="网站描述:" path="linkDescribe" :rules="describeRules">
+        <n-form-item label="网站描述:" path="linkDescribe">
           <n-input ref="linkDescribeRef"  @keydown.enter="saveLink"   clearable  v-model:value="editLinkModel.linkDescribe" placeholder="请输入网站描述"/>
         </n-form-item>
       </n-grid-item>
@@ -113,7 +112,7 @@ const editLinkModel = ref({
   linkId: '',
 })
 
-const emailRules: FormRules = {
+const formRules: FormRules = {
   linkEmail: [
     {
       required: true,
@@ -128,10 +127,7 @@ const emailRules: FormRules = {
       },
       trigger: ['blur', 'input']
     }
-  ]
-};
-
-const nameRules: FormRules = {
+  ],
   linkName: [
     {
       required: true,
@@ -143,10 +139,7 @@ const nameRules: FormRules = {
       },
       trigger: ['blur', 'input']
     }
-  ]
-};
-
-const urlRules: FormRules = {
+  ],
   linkLink: [
     {
       required: true,
@@ -161,10 +154,7 @@ const urlRules: FormRules = {
       },
       trigger: ['blur', 'input']
     }
-  ]
-};
-
-const iconUrlRules: FormRules = {
+  ],
   linkIcon: [
     {
       required: true,
@@ -179,10 +169,7 @@ const iconUrlRules: FormRules = {
       },
       trigger: ['blur', 'input']
     }
-  ]
-};
-
-const describeRules: FormRules = {
+  ],
   linkDescribe: [
     {
       required: true,
@@ -195,16 +182,6 @@ const describeRules: FormRules = {
       trigger: ['blur', 'input']
     }
   ]
-};
-
-const validateField = (field: string) => {
-  formRef.value?.validate((errors) => {
-    // 验证后错误状态会自动更新
-  });
-};
-
-const onEmailChange = () => {
-  // 邮箱变化时延迟验证，让用户有时间选择自动补全
 };
 
 const { linkInfo,isAdd } = defineProps({
