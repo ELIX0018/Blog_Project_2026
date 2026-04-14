@@ -8,7 +8,7 @@
   >
     <n-grid cols="2" x-gap="10" item-responsive>
       <n-grid-item span="2 820:1 1025:1">
-        <n-form-item label="联系邮箱:">
+        <n-form-item label="联系邮箱:" :rule="emailRules">
           <n-auto-complete
               ref="editModelEmailRef"
               v-model:value="editLinkModel.linkEmail"
@@ -22,22 +22,22 @@
         </n-form-item>
       </n-grid-item>
       <n-grid-item span="2 820:1 1025:1">
-        <n-form-item label="网站名称:">
+        <n-form-item label="网站名称:" :rule="nameRules">
           <n-input  ref="linkNameRef"  @keydown.enter="saveLink"   clearable v-model:value="editLinkModel.linkName" placeholder="请输入网站名称"/>
         </n-form-item>
       </n-grid-item>
       <n-grid-item span="2 820:1 1025:1">
-        <n-form-item label="网站地址:">
-          <n-input  ref="linkLinkRef"  @keydown.enter="saveLink"  clearable v-model:value="editLinkModel.linkLink" placeholder="请输入网站地址"/>
+        <n-form-item label="网站地址:" :rule="urlRules">
+          <n-input  ref="linkLinkRef"  @keydown.enter="saveLink"  clearable v-model:value="editLinkModel.linkLink" placeholder="请输入网站地址，如：https://example.com"/>
         </n-form-item>
       </n-grid-item>
      <n-grid-item span="2 820:1 1025:1">
-        <n-form-item label="网站图标:">
+        <n-form-item label="网站图标:" :rule="iconUrlRules">
           <n-input  ref="linkIconRef"  @keydown.enter="saveLink"  clearable  v-model:value="editLinkModel.linkIcon" placeholder="请输入网站图标地址"/>
         </n-form-item>
       </n-grid-item>
      <n-grid-item span="2 820:1 1025:1">
-        <n-form-item label="网站描述:">
+        <n-form-item label="网站描述:" :rule="describeRules">
           <n-input ref="linkDescribeRef"  @keydown.enter="saveLink"   clearable  v-model:value="editLinkModel.linkDescribe" placeholder="请输入网站描述"/>
         </n-form-item>
       </n-grid-item>
@@ -67,11 +67,30 @@
 <script setup lang="ts">
 
 import {computed, ref} from "vue";
-import {InputInst, useMessage, useNotification} from "naive-ui";
+import {FormInst, InputInst, useMessage, useNotification} from "naive-ui";
 import {VaeStore} from "../../store";
 import {storeToRefs} from "pinia";
 import {createLinkApi} from "../../utils/api";
+
+const validateEmail = (email: string): boolean => {
+  if (!email || !email.trim()) return false;
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  return emailRegex.test(email.trim());
+};
+
+const validateUrl = (url: string): boolean => {
+  if (!url || !url.trim()) return false;
+  try {
+    new URL(url.trim());
+    return true;
+  } catch {
+    const urlRegex = /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([/\w .-]*)*\/?$/;
+    return urlRegex.test(url.trim());
+  }
+};
+
 const emit=defineEmits(['closeBtn', 'linkAdded']);
+const formRef = ref<FormInst | null>(null);
 const editModelEmailRef = ref<InputInst | null>(null)
 const linkNameRef = ref<InputInst | null>(null)
 const linkLinkRef = ref<InputInst | null>(null)
@@ -90,6 +109,71 @@ const editLinkModel = ref({
   linkEmail: '',
   linkId: '',
 })
+
+const emailRules = {
+  required: true,
+  validator: (rule: any, value: string) => {
+    if (!value || !value.trim()) {
+      return new Error('请输入联系邮箱');
+    }
+    if (!validateEmail(value)) {
+      return new Error('请输入有效的邮箱地址');
+    }
+    return true;
+  },
+  trigger: ['blur', 'input']
+};
+
+const nameRules = {
+  required: true,
+  validator: (rule: any, value: string) => {
+    if (!value || !value.trim()) {
+      return new Error('请输入网站名称');
+    }
+    return true;
+  },
+  trigger: ['blur', 'input']
+};
+
+const urlRules = {
+  required: true,
+  validator: (rule: any, value: string) => {
+    if (!value || !value.trim()) {
+      return new Error('请输入网站地址');
+    }
+    if (!validateUrl(value)) {
+      return new Error('请输入有效的网址，如：https://example.com');
+    }
+    return true;
+  },
+  trigger: ['blur', 'input']
+};
+
+const iconUrlRules = {
+  required: true,
+  validator: (rule: any, value: string) => {
+    if (!value || !value.trim()) {
+      return new Error('请输入网站图标地址');
+    }
+    if (!validateUrl(value)) {
+      return new Error('请输入有效的图标地址');
+    }
+    return true;
+  },
+  trigger: ['blur', 'input']
+};
+
+const describeRules = {
+  required: true,
+  validator: (rule: any, value: string) => {
+    if (!value || !value.trim()) {
+      return new Error('请输入网站描述');
+    }
+    return true;
+  },
+  trigger: ['blur', 'input']
+};
+
 const { linkInfo,isAdd } = defineProps({
   linkInfo:null,
   isAdd:{type:Boolean},
@@ -97,62 +181,58 @@ const { linkInfo,isAdd } = defineProps({
 if(linkInfo){
   editLinkModel.value={...linkInfo};
 }
-//保存友链
-const saveLink=()=>{
-let {linkName,
-  linkLink,
-  linkIcon,
-  linkDescribe,
-  linkEmail}=editLinkModel.value;
-if(!linkEmail){
-  message.error('请输入联系邮箱')
-  editModelEmailRef.value?.focus();
 
-return;
-}
-if(!linkName){
-    message.error('请输入网站名称')
-  linkNameRef.value?.focus();
-
+const saveLink=async()=>{
+  try {
+    await formRef.value?.validate();
+  } catch {
     return;
-}if(!linkLink){
-    message.error('请输入网站地址')
+  }
+
+  let {linkName,
+    linkLink,
+    linkIcon,
+    linkDescribe,
+    linkEmail}=editLinkModel.value;
+
+  if (!validateEmail(linkEmail)) {
+    message.error('请输入有效的邮箱地址');
+    editModelEmailRef.value?.focus();
+    return;
+  }
+
+  if (!validateUrl(linkLink)) {
+    message.error('请输入有效的网站地址');
     linkLinkRef.value?.focus();
-
     return;
-}if(!linkIcon){
-    message.error('请输入网站图标')
+  }
+
+  if (linkIcon && !validateUrl(linkIcon)) {
+    message.error('请输入有效的图标地址');
     linkIconRef.value?.focus();
-
     return;
-}if(!linkDescribe){
-    message.error('请输入网站描述')
-    linkDescribeRef.value?.focus();
+  }
 
-    return;
-}
   linkLoading.value=true;
-  message.info('参数：'+JSON.stringify(editLinkModel.value))
-if(!isAdd){
-  update_Links();
-
-}else{
-  add_Links();
+  if(!isAdd){
+    update_Links();
+  }else{
+    await add_Links();
+  }
+  setTimeout(()=>{
+    linkLoading.value=false;
+  },1000)
 }
-setTimeout(()=>{
-  linkLoading.value=false;
-},1000)
 
-}
-//新增
 const add_Links=async()=>{
   try {
-    const { linkName, linkLink, linkIcon, linkDescribe } = editLinkModel.value;
+    const { linkName, linkLink, linkIcon, linkDescribe, linkEmail } = editLinkModel.value;
     const response = await createLinkApi({
       link_name: linkName,
       link_link: linkLink,
       link_icon: linkIcon,
-      link_describe: linkDescribe
+      link_describe: linkDescribe,
+      link_email: linkEmail
     });
     if (response.ec === '0') {
       message.success(response.em);
@@ -163,14 +243,17 @@ const add_Links=async()=>{
     } else {
       message.error(response.em);
     }
-  } catch (error) {
-    message.error('添加友链失败，请稍后重试');
+  } catch (error: any) {
+    if (error.response?.data?.em) {
+      message.error(error.response.data.em);
+    } else {
+      message.error('添加友链失败，请稍后重试');
+    }
     console.error('添加友链失败:', error);
   }
 }
-//编辑
+
 const update_Links=()=>{
-  //调用方法
   console.log(editLinkModel.value)
 }
 
@@ -180,15 +263,16 @@ const update_Links=()=>{
 const closeBtn=()=>{
   emit('closeBtn')
 }
-//邮箱
+
 const emailOptions = computed(() => {
-  return ['@qq.com', '@163.com'].map((suffix) => {
-    const prefix =editLinkModel.value.linkEmail.split('@')[0]
-    return {
-      label: prefix + suffix,
-      value: prefix + suffix
-    }
-  })
+  const email = editLinkModel.value.linkEmail || '';
+  if (!email.includes('@')) {
+    return ['@qq.com', '@163.com', '@gmail.com', '@outlook.com'].map((suffix) => ({
+      label: email + suffix,
+      value: email + suffix
+    }));
+  }
+  return [];
 });
 </script>
 
