@@ -10,7 +10,7 @@
         </template>
         <template #header-extra>
           <n-badge :value="pendingLinks.length" :max="99" type="warning">
-            <n-button strong secondary type="warning" @click="refreshPendingLinks">
+            <n-button strong secondary type="warning" @click="refreshAllAdminData">
               刷新
             </n-button>
           </n-badge>
@@ -61,6 +61,76 @@
                           <n-icon :component="CheckmarkOutline" />
                         </template>
                         通过
+                      </n-button>
+                    </n-space>
+                  </template>
+                </n-thing>
+              </n-card>
+              <br>
+            </n-gi>
+          </n-grid>
+        </n-spin>
+      </n-card>
+
+      <n-card v-if="isAdmin && showRejected" class="margin-bottom10" :embedded="isdarkTheme" :bordered="!isdarkTheme">
+        <template #header>
+          <n-h2 class="margin-bottom0" prefix="bar" type="error" >
+            已拒绝友链申请
+          </n-h2>
+        </template>
+        <template #header-extra>
+          <n-badge :value="rejectedLinks.length" :max="99" type="error">
+            <n-button strong secondary type="default" @click="showRejected = !showRejected">
+              {{ showRejected ? '收起' : '展开' }}
+            </n-button>
+          </n-badge>
+        </template>
+        <n-spin :show="rejectedLoading">
+          <n-empty v-if="rejectedLinks.length === 0" size="large" description="暂无已拒绝的友链申请">
+          </n-empty>
+          <n-grid x-gap="12" :cols="4" item-responsive v-else>
+            <n-gi span="4 400:2 800:2 1075:1" v-for="(link, index) in rejectedLinks" :key="link.id">
+              <n-card :bordered="!isdarkTheme" size="small">
+                <n-thing content-indented>
+                  <template #avatar>
+                    <n-avatar :src="link.link_icon" size="large">
+                      <n-icon :component="LinkOutline" />
+                    </n-avatar>
+                  </template>
+                  <template #header>
+                    <n-text strong>{{ link.link_name }}</n-text>
+                  </template>
+                  <template #header-extra>
+                    <n-tag type="error" size="small">已拒绝</n-tag>
+                  </template>
+                  <template #description>
+                    <n-text depth="3">{{ link.link_link }}</n-text>
+                  </template>
+                  <template #content>
+                    <n-text depth="2">{{ link.link_describe || '暂无描述' }}</n-text>
+                    <n-divider style="margin: 8px 0" />
+                    <n-text depth="3" tag="div">
+                      <n-icon :component="MailOutline" style="margin-right: 4px" />
+                      联系邮箱: {{ link.link_email || '未填写' }}
+                    </n-text>
+                    <n-text depth="3" tag="div">
+                      <n-icon :component="TimeOutline" style="margin-right: 4px" />
+                      拒绝时间: {{ formatDate(link.updated_at) }}
+                    </n-text>
+                  </template>
+                  <template #action>
+                    <n-space justify="end">
+                      <n-button size="small" type="error" secondary @click="deleteRejectedLink(link)">
+                        <template #icon>
+                          <n-icon :component="TrashOutline" />
+                        </template>
+                        删除
+                      </n-button>
+                      <n-button size="small" type="info" secondary @click="reconsiderLink(link)">
+                        <template #icon>
+                          <n-icon :component="RefreshOutline" />
+                        </template>
+                        重新审核
                       </n-button>
                     </n-space>
                   </template>
@@ -142,13 +212,13 @@
 import BackgroundPlate from '../components/background/BackgroundPlate.vue'
 import LinkCardBox from '../components/FriendLink/LinkCardBox.vue'
 import LinkCard from '../components/MyLinks/LinkCard.vue'
-import {CheckmarkOutline,CloseOutline,LinkOutline,MailOutline,TimeOutline} from '@vicons/ionicons5'
+import {CheckmarkOutline,CloseOutline,LinkOutline,MailOutline,TimeOutline,TrashOutline,RefreshOutline} from '@vicons/ionicons5'
 import {VaeStore} from "../store";
 import {storeToRefs} from "pinia";
 import {inject, onActivated, ref, onMounted, computed} from "vue";
 import {useMessage, useDialog} from "naive-ui";
 import {onBeforeRouteLeave} from "vue-router";
-import {getLinksApi, getPendingLinksApi, approveLinkApi, rejectLinkApi} from "../utils/api";
+import {getLinksApi, getPendingLinksApi, getRejectedLinksApi, approveLinkApi, rejectLinkApi, updateLinkStatusApi, deleteLinkApi} from "../utils/api";
 import {formatDate} from "../utils/function";
 const store = VaeStore();
 let {clientWidth,distanceToBottom,distanceToTop,isdarkTheme,userInfo} = storeToRefs(store);
@@ -160,6 +230,9 @@ const dialog = useDialog()
 
 const pendingLinks = ref<any[]>([]);
 const pendingLoading = ref(false);
+const rejectedLinks = ref<any[]>([]);
+const rejectedLoading = ref(false);
+const showRejected = ref(false);
 
 const isAdmin = computed(() => {
   return userInfo.value && userInfo.value.userPowerId >= 999;
@@ -172,7 +245,7 @@ const closeBtn=()=>{
 const handleLinkAdded = () => {
   get_LinksAll();
   if (isAdmin.value) {
-    refreshPendingLinks();
+    refreshAllAdminData();
   }
 };
 
@@ -214,6 +287,28 @@ const refreshPendingLinks = async () => {
   }
 };
 
+const refreshRejectedLinks = async () => {
+  if (!isAdmin.value) return;
+  rejectedLoading.value = true;
+  try {
+    const response = await getRejectedLinksApi();
+    if (response.ec === '0') {
+      rejectedLinks.value = response.data;
+    } else {
+      message.error(response.em);
+    }
+  } catch (error) {
+    console.error('获取已拒绝友链失败:', error);
+  } finally {
+    rejectedLoading.value = false;
+  }
+};
+
+const refreshAllAdminData = () => {
+  refreshPendingLinks();
+  refreshRejectedLinks();
+};
+
 const approveLink = (link: any) => {
   dialog.success({
     title: '审核通过',
@@ -225,7 +320,7 @@ const approveLink = (link: any) => {
         const response = await approveLinkApi(link.id);
         if (response.ec === '0') {
           message.success(`已通过 [${link.link_name}] 的友链申请`);
-          refreshPendingLinks();
+          refreshAllAdminData();
           get_LinksAll();
         } else {
           message.error(response.em);
@@ -239,9 +334,9 @@ const approveLink = (link: any) => {
 };
 
 const rejectLink = (link: any) => {
-  dialog.error({
+  dialog.warning({
     title: '拒绝申请',
-    content: `确定拒绝 [${link.link_name}] 的友链申请吗？拒绝后该申请将被删除。`,
+    content: `确定拒绝 [${link.link_name}] 的友链申请吗？拒绝后该申请将保留在已拒绝列表中，可重新审核。`,
     positiveText: '确定拒绝',
     negativeText: '取消',
     onPositiveClick: async () => {
@@ -249,7 +344,7 @@ const rejectLink = (link: any) => {
         const response = await rejectLinkApi(link.id);
         if (response.ec === '0') {
           message.success(`已拒绝 [${link.link_name}] 的友链申请`);
-          refreshPendingLinks();
+          refreshAllAdminData();
         } else {
           message.error(response.em);
         }
@@ -261,11 +356,57 @@ const rejectLink = (link: any) => {
   });
 };
 
+const reconsiderLink = (link: any) => {
+  dialog.info({
+    title: '重新审核',
+    content: `确定将 [${link.link_name}] 重新设为待审核状态吗？`,
+    positiveText: '确定',
+    negativeText: '取消',
+    onPositiveClick: async () => {
+      try {
+        const response = await updateLinkStatusApi(link.id, 0);
+        if (response.ec === '0') {
+          message.success(`已将 [${link.link_name}] 重新设为待审核状态`);
+          refreshAllAdminData();
+        } else {
+          message.error(response.em);
+        }
+      } catch (error) {
+        message.error('操作失败，请稍后重试');
+        console.error('重新审核失败:', error);
+      }
+    }
+  });
+};
+
+const deleteRejectedLink = (link: any) => {
+  dialog.error({
+    title: '删除记录',
+    content: `确定删除 [${link.link_name}] 的申请记录吗？此操作不可恢复。`,
+    positiveText: '确定删除',
+    negativeText: '取消',
+    onPositiveClick: async () => {
+      try {
+        const response = await deleteLinkApi(link.id);
+        if (response.ec === '0') {
+          message.success(`已删除 [${link.link_name}] 的申请记录`);
+          refreshRejectedLinks();
+        } else {
+          message.error(response.em);
+        }
+      } catch (error) {
+        message.error('操作失败，请稍后重试');
+        console.error('删除记录失败:', error);
+      }
+    }
+  });
+};
+
 // 组件挂载时获取友链列表
 onMounted(() => {
   get_LinksAll();
   if (isAdmin.value) {
-    refreshPendingLinks();
+    refreshAllAdminData();
   }
 });
 

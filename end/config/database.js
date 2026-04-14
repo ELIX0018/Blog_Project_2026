@@ -110,7 +110,7 @@ export const initDatabase = () => {
         link_icon TEXT,
         link_describe TEXT,
         link_email TEXT,
-        status INTEGER DEFAULT 0, -- 1: 已通过, 0: 待审核
+        status INTEGER DEFAULT 0, -- 0: 待审核, 1: 已通过, 2: 已拒绝
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
       )
