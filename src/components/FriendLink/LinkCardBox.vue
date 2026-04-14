@@ -1,6 +1,6 @@
 <template>
   <n-a
-      :href="link.linkLink"
+      :href="processedLink"
       target="_blank"
   >
   <n-card  hoverable>
@@ -23,8 +23,23 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue';
 
 const {link}=defineProps({link:{type:Object}})
+
+const ensureUrlProtocol = (url: string): string => {
+  if (!url) return url;
+  const trimmedUrl = url.trim();
+  if (!trimmedUrl) return trimmedUrl;
+  if (trimmedUrl.startsWith('http://') || trimmedUrl.startsWith('https://')) {
+    return trimmedUrl;
+  }
+  return 'https://' + trimmedUrl;
+};
+
+const processedLink = computed(() => {
+  return ensureUrlProtocol(link.linkLink);
+});
 </script>
 
 <style scoped>
