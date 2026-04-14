@@ -1,10 +1,11 @@
 import express from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import { db } from '../config/database.js';
+import { authenticateToken, requireAdmin } from '../middleware/auth.js';
 
 const router = express.Router();
 
-// 获取所有友链（已通过审核）
+// 获取所有已通过审核的友链（公开访问）
 router.get('/', (req, res) => {
   const sql = 'SELECT * FROM links WHERE status = 1 ORDER BY created_at DESC';
   
@@ -25,8 +26,8 @@ router.get('/', (req, res) => {
   });
 });
 
-// 获取所有友链（包括待审核）
-router.get('/all', (req, res) => {
+// 获取所有友链（包括待审核，需要管理员权限）
+router.get('/all', authenticateToken, requireAdmin, (req, res) => {
   const sql = 'SELECT * FROM links ORDER BY created_at DESC';
   
   db.all(sql, [], (err, rows) => {
@@ -46,9 +47,30 @@ router.get('/all', (req, res) => {
   });
 });
 
-// 添加友链
+// 获取待审核的友链申请（需要管理员权限）
+router.get('/pending', authenticateToken, requireAdmin, (req, res) => {
+  const sql = 'SELECT * FROM links WHERE status = 0 ORDER BY created_at DESC';
+  
+  db.all(sql, [], (err, rows) => {
+    if (err) {
+      console.error('获取待审核友链失败:', err.message);
+      return res.status(500).json({
+        ec: '-1',
+        em: '获取待审核友链失败'
+      });
+    }
+    
+    res.json({
+      ec: '0',
+      em: '获取待审核友链成功',
+      data: rows
+    });
+  });
+});
+
+// 提交友链申请（公开访问）
 router.post('/', (req, res) => {
-  const { link_name, link_link, link_icon, link_describe } = req.body;
+  const { link_name, link_link, link_icon, link_describe, link_email } = req.body;
   
   if (!link_name || !link_link) {
     return res.status(400).json({
@@ -58,19 +80,19 @@ router.post('/', (req, res) => {
   }
   
   const id = uuidv4();
-  const status = 0; // 默认待审核
+  const status = 0;
   
   const sql = `
-    INSERT INTO links (id, link_name, link_link, link_icon, link_describe, status)
-    VALUES (?, ?, ?, ?, ?, ?)
+    INSERT INTO links (id, link_name, link_link, link_icon, link_describe, link_email, status)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
   `;
   
-  db.run(sql, [id, link_name, link_link, link_icon, link_describe, status], (err) => {
+  db.run(sql, [id, link_name, link_link, link_icon, link_describe, link_email, status], (err) => {
     if (err) {
-      console.error('添加友链失败:', err.message);
+      console.error('提交友链申请失败:', err.message);
       return res.status(500).json({
         ec: '-1',
-        em: '添加友链失败'
+        em: '提交友链申请失败'
       });
     }
     
@@ -83,14 +105,77 @@ router.post('/', (req, res) => {
         link_link,
         link_icon,
         link_describe,
+        link_email,
         status
       }
     });
   });
 });
 
-// 更新友链状态
-router.put('/:id/status', (req, res) => {
+// 审核通过友链（需要管理员权限）
+router.put('/:id/approve', authenticateToken, requireAdmin, (req, res) => {
+  const { id } = req.params;
+  
+  const sql = `
+    UPDATE links 
+    SET status = 1, updated_at = CURRENT_TIMESTAMP 
+    WHERE id = ?
+  `;
+  
+  db.run(sql, [id], function(err) {
+    if (err) {
+      console.error('审核通过友链失败:', err.message);
+      return res.status(500).json({
+        ec: '-1',
+        em: '审核通过友链失败'
+      });
+    }
+    
+    if (this.changes === 0) {
+      return res.status(404).json({
+        ec: '-1',
+        em: '友链申请不存在'
+      });
+    }
+    
+    res.json({
+      ec: '0',
+      em: '友链审核通过成功'
+    });
+  });
+});
+
+// 审核拒绝友链（需要管理员权限，拒绝后删除）
+router.delete('/:id/reject', authenticateToken, requireAdmin, (req, res) => {
+  const { id } = req.params;
+  
+  const sql = 'DELETE FROM links WHERE id = ? AND status = 0';
+  
+  db.run(sql, [id], function(err) {
+    if (err) {
+      console.error('拒绝友链申请失败:', err.message);
+      return res.status(500).json({
+        ec: '-1',
+        em: '拒绝友链申请失败'
+      });
+    }
+    
+    if (this.changes === 0) {
+      return res.status(404).json({
+        ec: '-1',
+        em: '待审核的友链申请不存在'
+      });
+    }
+    
+    res.json({
+      ec: '0',
+      em: '友链申请已拒绝并删除'
+    });
+  });
+});
+
+// 更新友链状态（通用接口，需要管理员权限）
+router.put('/:id/status', authenticateToken, requireAdmin, (req, res) => {
   const { id } = req.params;
   const { status } = req.body;
   
@@ -130,8 +215,8 @@ router.put('/:id/status', (req, res) => {
   });
 });
 
-// 删除友链
-router.delete('/:id', (req, res) => {
+// 删除友链（需要管理员权限）
+router.delete('/:id', authenticateToken, requireAdmin, (req, res) => {
   const { id } = req.params;
   
   const sql = 'DELETE FROM links WHERE id = ?';
